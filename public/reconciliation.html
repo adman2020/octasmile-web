@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>对账管理</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1f2329; }
+  .topbar { background:#fff; border-bottom:1px solid #e5e6eb; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  .topbar h1 { font-size:18px; margin:0; font-weight:600; }
+  .topbar a { font-size:13px; color:#3370ff; text-decoration:none; margin-left:auto; }
+  .wrap { max-width:1320px; margin:20px auto; padding:0 16px; }
+  .card { background:#fff; border:1px solid #e5e6eb; border-radius:8px; padding:16px; }
+  .toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; margin-bottom:12px; }
+  .field { display:flex; flex-direction:column; gap:4px; }
+  .field label { font-size:12px; color:#86909c; }
+  input,select { padding:8px 10px; border:1px solid #dcdfe6; border-radius:6px; font-size:13px; outline:none; }
+  input:focus,select:focus { border-color:#3370ff; }
+  button { cursor:pointer; border:none; border-radius:6px; font-size:13px; padding:9px 15px; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .btn-primary { background:#3370ff; color:#fff; }
+  .btn-primary:hover { background:#245bdb; }
+  .btn-ghost { background:#f2f3f5; color:#4e5969; }
+  .btn-ghost:hover { background:#e5e6eb; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:9px 10px; border-bottom:1px solid #f0f0f0; white-space:nowrap; }
+  th { color:#86909c; font-weight:500; font-size:12px; background:#fafbfc; position:sticky; top:0; z-index:1; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .uname { color:#3370ff; cursor:pointer; font-weight:500; }
+  .uname:hover { text-decoration:underline; }
+  .models { max-width:420px; white-space:normal; line-height:1.9; }
+  .pill { display:inline-block; background:#eef1f6; color:#4e5969; border-radius:4px; padding:1px 7px; font-size:12px; margin:1px; }
+  .tablebox { max-height:640px; overflow:auto; border:1px solid #f0f0f0; border-radius:6px; }
+  .empty { color:#c9cdd4; text-align:center; padding:32px; font-size:13px; }
+  .summary { font-size:12px; color:#86909c; margin:6px 2px 10px; }
+  .summary b { color:#1f2329; }
+  .hint { font-size:11px; color:#86909c; margin-top:10px; line-height:1.6; }
+  .msg { position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#1f2329; color:#fff; padding:10px 18px; border-radius:6px; font-size:13px; opacity:0; transition:.3s; pointer-events:none; z-index:300; }
+  .msg.show { opacity:1; }
+  .msg.err { background:#f53f3f; }
+  .denied { max-width:560px; margin:90px auto; }
+  .modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:200; padding:20px; }
+  .modal-mask.show { display:flex; }
+  .modal { background:#fff; border-radius:10px; padding:20px 22px; width:960px; max-width:96vw; max-height:88vh; overflow:auto; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+  .modal h3 { margin:0 0 4px; font-size:16px; }
+  .modal .sub { font-size:12px; color:#86909c; margin-bottom:14px; }
+  .modal .acts { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>对账管理</h1>
+  <a href="/">&larr; 返回控制台</a>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <div class="card">
+    <div class="toolbar">
+      <div class="field"><label>开始日期</label><input type="date" id="startDate"></div>
+      <div class="field"><label>结束日期</label><input type="date" id="endDate"></div>
+      <div class="field"><label>快捷范围</label>
+        <select id="quick" onchange="applyQuick()">
+          <option value="month">本月</option>
+          <option value="lastmonth">上月</option>
+          <option value="7d">近 7 天</option>
+          <option value="30d">近 30 天</option>
+          <option value="all">全部</option>
+        </select>
+      </div>
+      <button class="btn-primary" id="btnQuery" onclick="loadSummary()">查询</button>
+      <button class="btn-ghost" id="btnExport" onclick="exportMain()">导出主表 Excel</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="tablebox">
+      <table>
+        <thead><tr>
+          <th>时间</th><th class="num">用户ID</th><th>用户名称</th>
+          <th class="num">已用额度</th><th class="num">剩余额度</th><th class="num">总额度</th><th>模型</th>
+        </tr></thead>
+        <tbody id="tbody"><tr><td colspan="7" class="empty">请选择时间范围后点击查询</td></tr></tbody>
+      </table>
+    </div>
+    <div class="hint">说明：<b>已用额度</b> = 所选时段净消费（消费 type2 − 退还 type6，与账户 used_quota 口径一致）；<b>剩余额度 / 总额度</b> = 账户当前快照（总额度 = 剩余 + 累计已用）；<b>模型</b> = 该时段内用过的模型。点击「用户名称」查看该用户在 <b>渠道 × 模型</b> 上的时段消费明细，并可导出 Excel。</div>
+  </div>
+</div>
+
+<div class="wrap denied" id="denied" style="display:none">
+  <div class="card">
+    <h1 style="font-size:16px;margin:0 0 8px">无权限访问</h1>
+    <p style="color:#86909c;font-size:13px;margin:0;line-height:1.6">对账管理仅对<b>超级管理员</b>开放，请使用超级管理员账号登录后再访问。</p>
+  </div>
+</div>
+
+<div class="modal-mask" id="detailMask">
+  <div class="modal">
+    <h3 id="dTitle">用户消费明细</h3>
+    <div class="sub" id="dSub"></div>
+    <div class="tablebox" style="max-height:460px">
+      <table><thead><tr>
+        <th class="num">渠道ID</th><th>渠道名称</th><th>模型</th><th class="num">调用次数</th>
+        <th class="num">净消费</th><th class="num">输入tokens</th><th class="num">输出tokens</th>
+      </tr></thead><tbody id="dtbody"></tbody></table>
+    </div>
+    <div class="acts">
+      <button class="btn-ghost" onclick="exportDetail()">导出明细 Excel</button>
+      <button class="btn-primary" onclick="closeDetail()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="msg" id="msg"></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const QUOTA_PER_UNIT = 500000; // ¥1 = 500000 quota
+let mainRows = [], detailRows = [], detailUser = null, curRangeLabel = '';
+
+function toast(m, err){ const e=document.getElementById('msg'); e.textContent=m; e.className='msg show'+(err?' err':''); setTimeout(()=>e.className='msg',2200); }
+function authHeaders(){
+  const h={'Content-Type':'application/json','Cache-Control':'no-store'};
+  try{ const u=JSON.parse(localStorage.getItem('user')||'null'); if(u){ if(u.token)h['Authorization']='Bearer '+u.token; if(u.id!=null)h['TokenMis-User']=String(u.id); } }catch(e){}
+  return h;
+}
+async function api(url, opt){
+  const r=await fetch(url, Object.assign({credentials:'include', headers:authHeaders()}, opt||{}));
+  if(r.status===401||r.status===403){ toast('未登录或无权限，请先以超级管理员登录', true); throw new Error('auth'); }
+  const j=await r.json();
+  if(j.success===false){ toast(j.message||'操作失败', true); throw new Error(j.message); }
+  return j;
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function yuan(q){ return Number(q||0)/QUOTA_PER_UNIT; }
+function fmtYuan(q){ return '¥'+yuan(q).toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:4}); }
+function fmtInt(n){ return Number(n||0).toLocaleString('zh-CN'); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function dateStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function dayStartTs(dateOnly){ const p=dateOnly.split('-').map(Number); return Math.floor(new Date(p[0],p[1]-1,p[2],0,0,0,0).getTime()/1000); }
+
+function applyQuick(){
+  const v=document.getElementById('quick').value, now=new Date(); let s,e;
+  if(v==='month'){ s=new Date(now.getFullYear(),now.getMonth(),1); e=now; }
+  else if(v==='lastmonth'){ s=new Date(now.getFullYear(),now.getMonth()-1,1); e=new Date(now.getFullYear(),now.getMonth(),0); }
+  else if(v==='7d'){ s=new Date(now.getTime()-6*86400000); e=now; }
+  else if(v==='30d'){ s=new Date(now.getTime()-29*86400000); e=now; }
+  else { s=new Date(2000,0,1); e=now; }
+  document.getElementById('startDate').value=dateStr(s);
+  document.getElementById('endDate').value=dateStr(e);
+}
+function getRange(){
+  const s=document.getElementById('startDate').value, e=document.getElementById('endDate').value;
+  if(!s||!e){ toast('请选择开始与结束日期', true); return null; }
+  const startTs=dayStartTs(s), endTs=dayStartTs(e)+86400; // [start, end) 含结束日全天
+  if(endTs<=startTs){ toast('结束日期须不早于开始日期', true); return null; }
+  return { startTs:startTs, endTs:endTs, label:s+' ~ '+e };
+}
+
+async function loadSummary(){
+  const rg=getRange(); if(!rg) return;
+  curRangeLabel=rg.label;
+  const btn=document.getElementById('btnQuery'); btn.disabled=true; btn.textContent='查询中...';
+  document.getElementById('tbody').innerHTML='<tr><td colspan="7" class="empty">加载中...</td></tr>';
+  try{
+    const j=await api('/api/reconciliation/summary?start_timestamp='+rg.startTs+'&end_timestamp='+rg.endTs);
+    mainRows=j.data||[]; renderMain();
+  }catch(e){
+    document.getElementById('tbody').innerHTML='<tr><td colspan="7" class="empty">加载失败</td></tr>';
+  }finally{ btn.disabled=false; btn.textContent='查询'; }
+}
+function renderMain(){
+  const tb=document.getElementById('tbody');
+  if(!mainRows.length){ tb.innerHTML='<tr><td colspan="7" class="empty">该时段无数据</td></tr>'; document.getElementById('summary').innerHTML=''; return; }
+  let totUsed=0; mainRows.forEach(r=>totUsed+=Number(r.period_used_quota||0));
+  document.getElementById('summary').innerHTML='共 <b>'+mainRows.length+'</b> 个用户　|　时段 <b>'+esc(curRangeLabel)+'</b>　|　时段净消费合计 <b>'+fmtYuan(totUsed)+'</b>';
+  tb.innerHTML=mainRows.map(r=>{
+    const nm=r.display_name||r.username||('用户'+r.user_id);
+    const sub=(r.display_name&&r.display_name!==r.username)?' <span style="color:#86909c;font-size:12px">('+esc(r.display_name)+')</span>':'';
+    const models=r.models?esc(r.models).split(',').filter(Boolean).map(m=>'<span class="pill">'+m+'</span>').join(''):'<span style="color:#c9cdd4">—</span>';
+    return '<tr>'+
+      '<td>'+esc(curRangeLabel)+'</td>'+
+      '<td class="num">'+r.user_id+'</td>'+
+      '<td><span class="uname" onclick="openDetail('+Number(r.user_id)+')">'+esc(r.username||nm)+'</span>'+sub+'</td>'+
+      '<td class="num">'+fmtYuan(r.period_used_quota)+'</td>'+
+      '<td class="num">'+fmtYuan(r.remaining_quota)+'</td>'+
+      '<td class="num">'+fmtYuan(r.total_quota)+'</td>'+
+      '<td class="models">'+models+'</td>'+
+    '</tr>';
+  }).join('');
+}
+
+async function openDetail(uid){
+  const rg=getRange(); if(!rg) return;
+  const row=mainRows.find(x=>Number(x.user_id)===Number(uid))||{};
+  const name=row.display_name||row.username||('用户'+uid);
+  detailUser={ id:uid, name:name, username:row.username||'' };
+  document.getElementById('dTitle').textContent='用户消费明细 · '+name;
+  document.getElementById('dSub').innerHTML='用户ID <b>'+uid+'</b>　|　时段 <b>'+esc(rg.label)+'</b>　|　按 渠道 × 模型 汇总净消费';
+  document.getElementById('dtbody').innerHTML='<tr><td colspan="7" class="empty">加载中...</td></tr>';
+  document.getElementById('detailMask').classList.add('show');
+  try{
+    const j=await api('/api/reconciliation/detail?user_id='+uid+'&start_timestamp='+rg.startTs+'&end_timestamp='+rg.endTs);
+    detailRows=j.data||[]; renderDetail();
+  }catch(e){
+    document.getElementById('dtbody').innerHTML='<tr><td colspan="7" class="empty">加载失败</td></tr>';
+  }
+}
+function renderDetail(){
+  const tb=document.getElementById('dtbody');
+  if(!detailRows.length){ tb.innerHTML='<tr><td colspan="7" class="empty">该时段无消费明细</td></tr>'; return; }
+  tb.innerHTML=detailRows.map(d=>'<tr>'+
+    '<td class="num">'+(d.channel_id||0)+'</td>'+
+    '<td>'+esc(d.channel_name||('渠道'+(d.channel_id||0)))+'</td>'+
+    '<td>'+esc(d.model_name||'—')+'</td>'+
+    '<td class="num">'+fmtInt(d.calls)+'</td>'+
+    '<td class="num">'+fmtYuan(d.net_quota)+'</td>'+
+    '<td class="num">'+fmtInt(d.prompt_tokens)+'</td>'+
+    '<td class="num">'+fmtInt(d.completion_tokens)+'</td>'+
+  '</tr>').join('');
+}
+function closeDetail(){ document.getElementById('detailMask').classList.remove('show'); }
+document.getElementById('detailMask').addEventListener('click', function(e){ if(e.target===this) closeDetail(); });
+
+// ===== Excel 导出（SheetJS，未加载则回退 CSV+BOM） =====
+function downloadBlob(filename, blob){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 300);
+}
+function toCsv(rows){
+  const heads=Object.keys(rows[0]);
+  const cell=v=>{ v=(v==null?'':String(v)); return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  return '\uFEFF'+[heads.join(',')].concat(rows.map(r=>heads.map(h=>cell(r[h])).join(','))).join('\r\n');
+}
+function exportRows(rows, sheetName, fileBase){
+  if(!rows.length){ toast('无可导出数据', true); return; }
+  if(typeof XLSX!=='undefined'){
+    try{
+      const ws=XLSX.utils.json_to_sheet(rows);
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, fileBase+'.xlsx');
+      toast('已导出 '+fileBase+'.xlsx'); return;
+    }catch(e){ /* 回退 CSV */ }
+  }
+  downloadBlob(fileBase+'.csv', new Blob([toCsv(rows)], {type:'text/csv;charset=utf-8'}));
+  toast('Excel 组件未加载，已回退导出 CSV');
+}
+function stamp(){ return curRangeLabel.replace(/[^0-9]/g,''); }
+function exportMain(){
+  if(!mainRows.length){ toast('请先查询出数据再导出', true); return; }
+  const rows=mainRows.map(r=>({
+    '时间':curRangeLabel, '用户ID':r.user_id, '用户名':r.username||'', '用户名称':r.display_name||'', '分组':r.group||'',
+    '已用额度(¥)':yuan(r.period_used_quota).toFixed(4), '已用额度(quota)':r.period_used_quota,
+    '剩余额度(¥)':yuan(r.remaining_quota).toFixed(4), '剩余额度(quota)':r.remaining_quota,
+    '总额度(¥)':yuan(r.total_quota).toFixed(4), '总额度(quota)':r.total_quota,
+    '模型':r.models||''
+  }));
+  exportRows(rows, '对账主表', '对账管理_'+stamp());
+}
+function exportDetail(){
+  if(!detailUser){ toast('请先打开某用户明细', true); return; }
+  if(!detailRows.length){ toast('该用户该时段无明细可导出', true); return; }
+  const rows=detailRows.map(d=>({
+    '用户ID':detailUser.id, '用户名':detailUser.username||'', '用户名称':detailUser.name||'', '时间':curRangeLabel,
+    '渠道ID':d.channel_id||0, '渠道名称':d.channel_name||'', '模型':d.model_name||'',
+    '调用次数':d.calls, '净消费(¥)':yuan(d.net_quota).toFixed(4), '净消费(quota)':d.net_quota,
+    '输入tokens':d.prompt_tokens, '输出tokens':d.completion_tokens
+  }));
+  exportRows(rows, '消费明细', '对账明细_用户'+detailUser.id+'_'+stamp());
+}
+
+// ===== 初始化 + 超级管理员守卫（role>=100） =====
+(function init(){
+  let role=0;
+  try{ role=Number((JSON.parse(localStorage.getItem('user')||'{}').role)||0); }catch(e){}
+  if(role<100){ document.getElementById('denied').style.display='block'; return; }
+  document.getElementById('app').style.display='block';
+  applyQuick();      // 默认本月
+  loadSummary();     // 首次自动查询
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户模型折扣管理</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1f2329; }
+  .topbar { background:#fff; border-bottom:1px solid #e5e6eb; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  .topbar h1 { font-size:18px; margin:0; font-weight:600; }
+  .topbar a { font-size:13px; color:#3370ff; text-decoration:none; margin-left:auto; }
+  .wrap { max-width:1180px; margin:20px auto; padding:0 16px; display:grid; grid-template-columns:340px 1fr; gap:16px; }
+  .card { background:#fff; border:1px solid #e5e6eb; border-radius:8px; padding:16px; }
+  .card h2 { font-size:14px; margin:0 0 12px; font-weight:600; color:#4e5969; }
+  label { display:block; font-size:12px; color:#86909c; margin:10px 0 4px; }
+  input,select { width:100%; padding:8px 10px; border:1px solid #dcdfe6; border-radius:6px; font-size:13px; outline:none; }
+  input:focus,select:focus { border-color:#3370ff; }
+  button { cursor:pointer; border:none; border-radius:6px; font-size:13px; padding:8px 14px; }
+  .btn-primary { background:#3370ff; color:#fff; }
+  .btn-primary:hover { background:#245bdb; }
+  .btn-ghost { background:#f2f3f5; color:#4e5969; }
+  .btn-danger { background:#fff; color:#f53f3f; border:1px solid #ffcdc9; padding:4px 10px; }
+  .row { display:flex; gap:8px; }
+  .ulist { margin-top:10px; max-height:420px; overflow:auto; }
+  .uitem { padding:8px 10px; border-radius:6px; cursor:pointer; font-size:13px; display:flex; justify-content:space-between; }
+  .uitem:hover { background:#f2f3f5; }
+  .uitem.active { background:#e8f0ff; color:#245bdb; }
+  .uitem .sub { color:#86909c; font-size:11px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid #f0f0f0; }
+  th { color:#86909c; font-weight:500; font-size:12px; }
+  .badge { display:inline-block; background:#e8f7ee; color:#009a29; border-radius:4px; padding:1px 7px; font-size:12px; }
+  .empty { color:#c9cdd4; text-align:center; padding:24px; font-size:13px; }
+  .msg { position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#1f2329; color:#fff; padding:10px 18px; border-radius:6px; font-size:13px; opacity:0; transition:.3s; pointer-events:none; z-index:99; }
+  .msg.show { opacity:1; }
+  .msg.err { background:#f53f3f; }
+  .hint { font-size:11px; color:#86909c; margin-top:6px; line-height:1.5; }
+  .sel-user { font-size:13px; color:#1f2329; margin-bottom:6px; }
+  .sel-user b { color:#245bdb; }
+  .modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:200; }
+  .modal-mask.show { display:flex; }
+  .modal { background:#fff; border-radius:10px; padding:22px 24px; width:360px; max-width:90vw; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+  .modal h3 { margin:0 0 8px; font-size:16px; }
+  .modal p { margin:0 0 18px; font-size:13px; color:#86909c; line-height:1.5; }
+  .modal .acts { display:flex; justify-content:flex-end; gap:10px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>用户模型折扣管理</h1>
+  <a href="/">&larr; 返回控制台</a>
+</div>
+<div class="wrap">
+  <div class="card">
+    <h2>1. 选择账户</h2>
+    <div class="row">
+      <input id="kw" placeholder="搜索用户名 / 手机号 / 邮箱">
+      <button class="btn-primary" onclick="searchUsers()">搜索</button>
+    </div>
+    <div class="ulist" id="ulist"><div class="empty">输入关键词搜索账户</div></div>
+  </div>
+  <div class="card">
+    <h2>2. 配置模型折扣</h2>
+    <div class="sel-user" id="selUser">未选择账户</div>
+    <label>模型</label>
+    <label>渠道</label>
+    <select id="channelSel" onchange="onChannelSel()"><option value="0">全部渠道（默认）</option></select>
+    <div class="row">
+      <select id="modelSel" onchange="onModelSel()"><option value="">— 从已启用模型选择 —</option></select>
+      <input id="modelInput" placeholder="或手动输入模型名" style="flex:1">
+    </div>
+    <label>折扣倍率 (0-10，如 0.8 = 八折，1 = 原价)</label>
+    <input id="ratio" type="number" step="0.01" min="0.01" max="10" placeholder="0.8">
+    <label>备注 (可选)</label>
+    <input id="remark" placeholder="例如：企业客户协议价">
+    <div class="hint">指定折扣后，该账户调用此模型将<b>完全按此折扣</b>计费（替代分组折扣）；未指定的模型仍按默认资费。</div>
+    <div style="margin-top:14px" class="row">
+      <button class="btn-primary" onclick="saveDiscount()">保存折扣</button>
+      <button class="btn-ghost" onclick="clearForm()">清空</button>
+    </div>
+    <h2 style="margin-top:22px">已配置折扣</h2>
+    <div id="dtable"><div class="empty">选择账户后显示其折扣配置</div></div>
+  </div>
+</div>
+<div class="modal-mask" id="cfmMask">
+  <div class="modal">
+    <h3 id="cfmTitle">确认操作</h3>
+    <p id="cfmText"></p>
+    <div class="acts">
+      <button class="btn-ghost" id="cfmCancel">取消</button>
+      <button class="btn-primary" id="cfmOk">确认删除</button>
+    </div>
+  </div>
+</div>
+<div class="msg" id="msg"></div>
+<script>
+let curUser=null, allModels=[], allChannels=[];
+function toast(m,err){const e=document.getElementById('msg');e.textContent=m;e.className='msg show'+(err?' err':'');setTimeout(()=>e.className='msg',2200);}
+function authHeaders(){
+  const h={'Content-Type':'application/json','Cache-Control':'no-store'};
+  try{
+    const u=JSON.parse(localStorage.getItem('user')||'null');
+    if(u){
+      if(u.token)h['Authorization']='Bearer '+u.token;
+      if(u.id!=null)h['TokenMis-User']=String(u.id);
+    }
+  }catch(e){}
+  return h;
+}
+async function api(url,opt){
+  const r=await fetch(url,Object.assign({credentials:'include',headers:authHeaders()},opt||{}));
+  if(r.status===401||r.status===403){toast('未登录或无权限，请先以管理员登录',true);throw new Error('auth');}
+  const j=await r.json();
+  if(j.success===false){toast(j.message||'操作失败',true);throw new Error(j.message);}
+  return j;
+}
+async function searchUsers(){
+  const kw=document.getElementById('kw').value.trim();
+  const j=await api('/api/user/search?keyword='+encodeURIComponent(kw)+'&page=1&page_size=30');
+  const items=(j.data&&(j.data.items||j.data))||[];
+  const ul=document.getElementById('ulist');
+  if(!items.length){ul.innerHTML='<div class="empty">无匹配账户</div>';return;}
+  ul.innerHTML=items.map(u=>'<div class="uitem" data-id="'+u.id+'" onclick=\'pickUser('+JSON.stringify({id:u.id,username:u.username,display_name:u.display_name||'',phone:u.phone||'',group:u.group||''}).replace(/'/g,"&#39;")+')\'><span>'+(u.username||'用户'+u.id)+'<div class="sub">'+(u.phone||u.email||'')+' · ID '+u.id+'</div></span><span class="sub">'+(u.group||'')+'</span></div>').join('');
+}
+function pickUser(u){
+  curUser=u;
+  document.querySelectorAll('.uitem').forEach(e=>e.classList.toggle('active',+e.dataset.id===u.id));
+  document.getElementById('selUser').innerHTML='当前账户：<b>'+(u.username||'')+'</b>（ID '+u.id+'，分组 '+(u.group||'default')+'）';
+  loadDiscounts();
+}
+async function loadModels(){
+  try{
+    const j=await api('/api/models');
+    let d=j.data||[];
+    if(!Array.isArray(d)){const s=new Set();Object.values(d).forEach(v=>{if(Array.isArray(v))v.forEach(m=>s.add(m));else if(typeof v==='string')s.add(v);});d=[...s];}
+    allModels=d.filter(Boolean).sort();
+    const sel=document.getElementById('modelSel');
+    sel.innerHTML='<option value="">— 从已启用模型选择 —</option>'+allModels.map(m=>'<option value="'+m+'">'+m+'</option>').join('');
+  }catch(e){}
+}
+function onModelSel(){const v=document.getElementById('modelSel').value;if(v)document.getElementById('modelInput').value=v;}
+function fillModelSel(list){const sel=document.getElementById('modelSel');sel.innerHTML='<option value="">— 从已启用模型选择 —</option>'+list.map(m=>'<option value="'+m+'">'+m+'</option>').join('');}
+async function loadChannels(){try{const j=await api('/api/channel/?p=1&page_size=200');let d=(j.data&&(j.data.items||j.data))||[];if(!Array.isArray(d))d=[];allChannels=d;const sel=document.getElementById('channelSel');sel.innerHTML='<option value="0">全部渠道（默认）</option>'+allChannels.map(c=>'<option value="'+c.id+'">'+(c.name||('渠道'+c.id))+' (ID '+c.id+')</option>').join('');}catch(e){}}
+async function onChannelSel(){const cid=+document.getElementById('channelSel').value;if(!cid){fillModelSel(allModels);return;}try{const j=await api('/api/channel/'+cid);const ch=j.data||{};let ms=[];if(typeof ch.models==='string')ms=ch.models.split(',').map(s=>s.trim()).filter(Boolean);else if(Array.isArray(ch.models))ms=ch.models;ms=[...new Set(ms)].sort();fillModelSel(ms.length?ms:allModels);}catch(e){fillModelSel(allModels);}}
+async function loadDiscounts(){
+  if(!curUser){return;}
+  const j=await api('/api/user_model_discount/?user_id='+curUser.id);
+  const list=j.data||[];
+  const box=document.getElementById('dtable');
+  if(!list.length){box.innerHTML='<div class="empty">该账户暂无指定折扣，全部按默认资费计费</div>';return;}
+  box.innerHTML='<table><thead><tr><th>渠道</th><th>模型</th><th>折扣</th><th>备注</th><th></th></tr></thead><tbody>'+
+    list.map(d=>'<tr><td>'+(d.channel_id?(d.channel_name||('渠道'+d.channel_id)):'全部渠道')+'</td><td>'+d.model_name+'</td><td><span class="badge">'+(+d.ratio).toFixed(2)+' ×</span></td><td>'+(d.remark||'—')+'</td><td style="text-align:right"><button class="btn-danger" onclick="delDiscount('+d.id+')">删除</button></td></tr>').join('')+
+    '</tbody></table>';
+}
+async function saveDiscount(){
+  if(!curUser){toast('请先选择账户',true);return;}
+  const model=(document.getElementById('modelInput').value||document.getElementById('modelSel').value).trim();
+  const ratio=parseFloat(document.getElementById('ratio').value);
+  const remark=document.getElementById('remark').value.trim();
+  if(!model){toast('请选择或输入模型名',true);return;}
+  if(!(ratio>0&&ratio<=10)){toast('折扣倍率须在 0-10 之间',true);return;}
+  await api('/api/user_model_discount/',{method:'POST',body:JSON.stringify({user_id:curUser.id,channel_id:(+document.getElementById('channelSel').value||0),model_name:model,ratio:ratio,remark:remark})});
+  toast('已保存');clearForm();loadDiscounts();
+}
+function customConfirm(title,text){
+  return new Promise(function(resolve){
+    var mask=document.getElementById('cfmMask');
+    document.getElementById('cfmTitle').textContent=title||'确认操作';
+    document.getElementById('cfmText').textContent=text||'';
+    var ok=document.getElementById('cfmOk'),cancel=document.getElementById('cfmCancel');
+    function cleanup(v){mask.classList.remove('show');ok.removeEventListener('click',onOk);cancel.removeEventListener('click',onCancel);mask.removeEventListener('click',onMask);resolve(v);}
+    function onOk(){cleanup(true);}
+    function onCancel(){cleanup(false);}
+    function onMask(e){if(e.target===mask){cleanup(false);}}
+    ok.addEventListener('click',onOk);cancel.addEventListener('click',onCancel);mask.addEventListener('click',onMask);
+    mask.classList.add('show');
+  });
+}
+async function delDiscount(id){
+  if(!(await customConfirm('确认删除该折扣配置？','删除后该模型恢复默认资费。')))return;
+  await api('/api/user_model_discount/'+id,{method:'DELETE'});
+  toast('已删除');loadDiscounts();
+}
+function clearForm(){document.getElementById('modelSel').value='';document.getElementById('modelInput').value='';document.getElementById('ratio').value='';document.getElementById('remark').value='';}
+loadChannels();loadModels();
+</script>
+</body>
+</html>

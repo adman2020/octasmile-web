@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>素材共享管理</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1f2329; }
+  .topbar { background:#fff; border-bottom:1px solid #e5e6eb; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  .topbar h1 { font-size:18px; margin:0; font-weight:600; }
+  .topbar a { font-size:13px; color:#3370ff; text-decoration:none; margin-left:auto; }
+  .wrap { max-width:1080px; margin:20px auto; padding:0 16px; }
+  .card { background:#fff; border:1px solid #e5e6eb; border-radius:8px; padding:16px; }
+  .card h2 { font-size:14px; margin:0 0 12px; font-weight:600; color:#4e5969; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+  select,input { padding:8px 10px; border:1px solid #dcdfe6; border-radius:6px; font-size:13px; outline:none; }
+  select:focus,input:focus { border-color:#3370ff; }
+  button { cursor:pointer; border:none; border-radius:6px; font-size:13px; padding:8px 14px; }
+  .btn-primary { background:#3370ff; color:#fff; }
+  .btn-primary:hover { background:#245bdb; }
+  .btn-ghost { background:#f2f3f5; color:#4e5969; }
+  .btn-danger { background:#fff; color:#f53f3f; border:1px solid #ffcdc9; padding:5px 10px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:9px 10px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
+  th { color:#86909c; font-weight:500; font-size:12px; }
+  .badge { display:inline-block; border-radius:4px; padding:1px 7px; font-size:12px; }
+  .badge-group { background:#e8f0ff; color:#245bdb; }
+  .badge-asset { background:#f3e8ff; color:#7d3ac9; }
+  .rid { color:#86909c; font-size:11px; font-family:monospace; word-break:break-all; }
+  .empty { color:#c9cdd4; text-align:center; padding:32px; font-size:13px; }
+  .msg { position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#1f2329; color:#fff; padding:10px 18px; border-radius:6px; font-size:13px; opacity:0; transition:.3s; pointer-events:none; z-index:99; }
+  .msg.show { opacity:1; }
+  .msg.err { background:#f53f3f; }
+  .hint { font-size:12px; color:#86909c; margin:0 0 14px; line-height:1.6; }
+  .grants-in { width:150px; }
+  .vis-sel { width:120px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>素材共享管理</h1>
+  <a href="/">&larr; 返回控制台</a>
+</div>
+<div class="wrap">
+  <div class="card">
+    <h2 id="cardTitle">我的素材</h2>
+    <div class="hint" id="hintBox">
+      这里列出<b>归属于你</b>的素材组 / 素材（方案上线后新建的素材会自动归属到你名下）。<br>
+      · <b>私有</b>：仅你可见可用；<b>公开</b>：所有人可见（仅你与被授权者可改）。<br>
+      · <b>共享给用户</b>：填写用户 ID（多个用英文逗号分隔，如 <code>92,105</code>），这些用户即便在私有下也可见可用。<br>
+      · <b>恢复公共</b>：删除归属记录，素材回到「无归属=公共」状态。<br>
+      · 平台早期存量素材无归属记录（默认公共），如需纳管请联系管理员指派。
+    </div>
+    <div class="toolbar">
+      <label style="font-size:12px;color:#86909c">类型</label>
+      <select id="typeSel" onchange="loadList()">
+        <option value="">全部</option>
+        <option value="group">素材组</option>
+        <option value="asset">素材</option>
+      </select>
+      <span id="ownerFilter" style="display:none;align-items:center;gap:8px">
+        <label style="font-size:12px;color:#86909c">归属用户ID</label>
+        <input id="ownerInput" style="width:130px" placeholder="留空=全部" onkeydown="if(event.key==='Enter')loadList()">
+      </span>
+      <button class="btn-ghost" onclick="loadList()">刷新</button>
+    </div>
+    <div id="table"><div class="empty">加载中…</div></div>
+  </div>
+</div>
+<div class="msg" id="msg"></div>
+<script>
+function toast(m,err){const e=document.getElementById('msg');e.textContent=m;e.className='msg show'+(err?' err':'');setTimeout(()=>e.className='msg',2200);}
+function authHeaders(){
+  const h={'Content-Type':'application/json','Cache-Control':'no-store'};
+  try{
+    const u=JSON.parse(localStorage.getItem('user')||'null');
+    if(u){
+      if(u.token)h['Authorization']='Bearer '+u.token;
+      if(u.id!=null)h['TokenMis-User']=String(u.id);
+    }
+  }catch(e){}
+  return h;
+}
+async function api(url,opt){
+  const r=await fetch(url,Object.assign({credentials:'include',headers:authHeaders()},opt||{}));
+  if(r.status===401){toast('未登录或登录态失效，请先登录控制台',true);throw new Error('auth');}
+  let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok||(j&&j.success===false)){toast((j&&j.message)||('请求失败('+r.status+')'),true);throw new Error((j&&j.message)||'err');}
+  return j;
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+let isAdmin=false;
+async function loadList(){
+  const box=document.getElementById('table');
+  const t=document.getElementById('typeSel').value;
+  box.innerHTML='<div class="empty">加载中…</div>';
+  let url='/api/ark/self/ownerships?resource_type='+encodeURIComponent(t)+'&page_size=200';
+  const oi=document.getElementById('ownerInput');
+  if(isAdmin&&oi&&oi.value.trim())url+='&owner_user_id='+encodeURIComponent(oi.value.trim());
+  let j;
+  try{ j=await api(url); }
+  catch(e){ box.innerHTML='<div class="empty">加载失败</div>'; return; }
+  const d=j.data||{};
+  if(d.is_admin&&!isAdmin){
+    isAdmin=true;
+    document.getElementById('ownerFilter').style.display='inline-flex';
+    document.getElementById('cardTitle').textContent='素材归属管理（管理员：全部用户）';
+    document.getElementById('hintBox').innerHTML='管理员视图：列出<b>所有用户</b>的素材归属记录，可按归属用户ID筛选，可改可见性/共享、转移归属者、恢复公共。<br>· <b>私有</b>：仅归属者与被授权者可见；<b>公开</b>：所有人可见。<br>· <b>归属者</b>：填用户ID可转移归属；<b>共享给用户</b>：多个用英文逗号分隔（如 <code>92,105</code>）。<br>· 存量无归属素材（默认公共）不在此列表，如需纳管请用后台指派接口。';
+  }
+  const items=d.items||[];
+  if(!items.length){box.innerHTML='<div class="empty">'+(isAdmin?'暂无归属记录。':'暂无归属于你的素材。新建素材后会自动出现在这里。')+'</div>';return;}
+  const ownerHead=isAdmin?'<th>归属者</th>':'';
+  const rows=items.map(it=>{
+    const name=it.resource_name?esc(it.resource_name):'<span style="color:#c9cdd4">（未命名）</span>';
+    const typeBadge=it.resource_type==='group'?'<span class="badge badge-group">素材组</span>':'<span class="badge badge-asset">素材</span>';
+    const ownerCell=isAdmin?'<td><input id="ow_'+esc(it.resource_id)+'" style="width:80px" value="'+(it.owner_user_id||'')+'" placeholder="用户ID"></td>':'';
+    const vis='<select class="vis-sel" id="vis_'+esc(it.resource_id)+'"><option value="false"'+(it.is_public?'':' selected')+'>私有</option><option value="true"'+(it.is_public?' selected')+'>公开</option></select>';
+    const grants='<input class="grants-in" id="gr_'+esc(it.resource_id)+'" value="'+esc(it.grants||'')+'" placeholder="用户ID,逗号分隔">';
+    const ops='<button class="btn-primary" onclick="saveShare(\''+esc(it.resource_id)+'\')">保存</button> '+
+              '<button class="btn-danger" onclick="resetShare(\''+esc(it.resource_id)+'\')">恢复公共</button>';
+    return '<tr><td>'+name+'<div class="rid">'+esc(it.resource_id)+'</div></td>'+ownerCell+'<td>'+typeBadge+'</td><td>'+vis+'</td><td>'+grants+'</td><td>'+ops+'</td></tr>';
+  }).join('');
+  box.innerHTML='<table><thead><tr><th>名称 / 资源ID</th>'+ownerHead+'<th>类型</th><th>可见性</th><th>共享给用户</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+async function saveShare(rid){
+  const isPublic=document.getElementById('vis_'+rid).value==='true';
+  const grants=document.getElementById('gr_'+rid).value.trim();
+  const body={resource_id:rid,is_public:isPublic,grants:grants};
+  if(isAdmin){const ow=document.getElementById('ow_'+rid);if(ow&&ow.value.trim())body.owner_user_id=parseInt(ow.value.trim(),10);}
+  try{
+    await api('/api/ark/self/ownership',{method:'POST',body:JSON.stringify(body)});
+    toast('已保存');loadList();
+  }catch(e){}
+}
+async function resetShare(rid){
+  if(!confirm('确认恢复为公共？这将删除该素材的归属记录，所有人可见可用。'))return;
+  try{
+    await api('/api/ark/self/ownership?resource_id='+encodeURIComponent(rid),{method:'DELETE'});
+    toast('已恢复公共');loadList();
+  }catch(e){}
+}
+loadList();
+</script>
+</body>
+</html>

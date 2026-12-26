@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>令牌分组管理</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1f2329; }
+  .topbar { background:#fff; border-bottom:1px solid #e5e6eb; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  .topbar h1 { font-size:18px; margin:0; font-weight:600; }
+  .topbar a { font-size:13px; color:#3370ff; text-decoration:none; margin-left:auto; }
+  .wrap { max-width:1240px; margin:20px auto; padding:0 16px; }
+  .card { background:#fff; border:1px solid #e5e6eb; border-radius:8px; padding:16px; }
+  .card h2 { font-size:14px; margin:0 0 12px; font-weight:600; color:#4e5969; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+  input,select { padding:8px 10px; border:1px solid #dcdfe6; border-radius:6px; font-size:13px; outline:none; }
+  input:focus,select:focus { border-color:#3370ff; }
+  #kw { min-width:280px; }
+  button { cursor:pointer; border:none; border-radius:6px; font-size:13px; padding:8px 14px; }
+  .btn-primary { background:#3370ff; color:#fff; }
+  .btn-primary:hover { background:#245bdb; }
+  .btn-ghost { background:#f2f3f5; color:#4e5969; }
+  .btn-save { background:#00b42a; color:#fff; padding:5px 12px; }
+  .btn-save:hover { background:#009a29; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
+  th { color:#86909c; font-weight:500; font-size:12px; background:#fafbfc; position:sticky; top:0; }
+  tr.conflict td { background:#fff6f5; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#4e5969; }
+  .sub { color:#86909c; font-size:11px; }
+  .badge { display:inline-block; border-radius:4px; padding:1px 7px; font-size:12px; }
+  .badge-ok { background:#e8f7ee; color:#009a29; }
+  .badge-warn { background:#fff3e8; color:#d25f00; }
+  .badge-err { background:#ffece8; color:#f53f3f; }
+  .badge-mute { background:#f2f3f5; color:#86909c; }
+  .empty { color:#c9cdd4; text-align:center; padding:28px; font-size:13px; }
+  .pager { display:flex; gap:10px; align-items:center; justify-content:flex-end; margin-top:14px; font-size:13px; color:#4e5969; }
+  .msg { position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#1f2329; color:#fff; padding:10px 18px; border-radius:6px; font-size:13px; opacity:0; transition:.3s; pointer-events:none; z-index:99; }
+  .msg.show { opacity:1; }
+  .msg.err { background:#f53f3f; }
+  .hint { font-size:12px; color:#86909c; margin:0 0 12px; line-height:1.6; }
+  .hint b { color:#d25f00; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>令牌分组管理</h1>
+  <a href="/">&larr; 返回控制台</a>
+</div>
+<div class="wrap">
+  <div class="card">
+    <div class="hint">
+      跨用户查看并修改任意令牌的分组。<b>令牌分组优先级高于用户分组</b>：令牌组非空时会覆盖用户组，同时决定渠道路由与计费倍率。
+      选择「（继承用户组）」即清空令牌组，令其回退到用户所属分组。行首标红表示<b>令牌组正在覆盖用户组</b>（潜在冲突）。
+    </div>
+    <div class="toolbar">
+      <input id="kw" placeholder="搜索：令牌名 / 用户名 / 令牌分组" onkeydown="if(event.key==='Enter'){page=1;load();}">
+      <button class="btn-primary" onclick="page=1;load()">搜索</button>
+      <button class="btn-ghost" onclick="document.getElementById('kw').value='';page=1;load()">重置</button>
+      <span class="sub" id="stat"></span>
+    </div>
+    <div id="tableBox"><div class="empty">加载中…</div></div>
+    <div class="pager">
+      <button class="btn-ghost" id="prevBtn" onclick="prev()">上一页</button>
+      <span id="pageInfo">-</span>
+      <button class="btn-ghost" id="nextBtn" onclick="next()">下一页</button>
+    </div>
+  </div>
+</div>
+<div class="msg" id="msg"></div>
+<script>
+let page=1, pageSize=20, total=0, items=[], baseGroups=[];
+const STATUS={1:['启用','badge-ok'],2:['禁用','badge-mute'],3:['已过期','badge-warn'],4:['已耗尽','badge-err']};
+function toast(m,err){const e=document.getElementById('msg');e.textContent=m;e.className='msg show'+(err?' err':'');setTimeout(()=>e.className='msg',2200);}
+function authHeaders(){
+  const h={'Content-Type':'application/json','Cache-Control':'no-store'};
+  try{
+    const u=JSON.parse(localStorage.getItem('user')||'null');
+    if(u){
+      if(u.token)h['Authorization']='Bearer '+u.token;
+      if(u.id!=null)h['TokenMis-User']=String(u.id);
+    }
+  }catch(e){}
+  return h;
+}
+async function api(url,opt){
+  const r=await fetch(url,Object.assign({credentials:'include',headers:authHeaders()},opt||{}));
+  if(r.status===401||r.status===403){toast('未登录或无权限，请先以管理员登录',true);throw new Error('auth');}
+  const j=await r.json();
+  if(j.success===false){toast(j.message||'操作失败',true);throw new Error(j.message);}
+  return j;
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadGroups(){
+  try{
+    const j=await api('/api/user/self/groups');
+    const d=j.data||{};
+    const s=new Set();
+    if(Array.isArray(d)){d.forEach(x=>{if(typeof x==='string')s.add(x);else if(x&&(x.name||x.group))s.add(x.name||x.group);});}
+    else{Object.keys(d).forEach(k=>s.add(k));}
+    baseGroups=[...s];
+  }catch(e){baseGroups=[];}
+}
+function groupOptions(t){
+  const s=new Set(baseGroups);
+  (t.group&&s.add(t.group));(t.user_group&&s.add(t.user_group));
+  const arr=[...s].filter(Boolean).sort();
+  let html='<option value="">（继承用户组）</option>';
+  arr.forEach(g=>{html+='<option value="'+esc(g)+'"'+(g===t.group?' selected':'')+'>'+esc(g)+'</option>';});
+  if(t.group&&!arr.includes(t.group)){html+='<option value="'+esc(t.group)+'" selected>'+esc(t.group)+'</option>';}
+  return html;
+}
+async function load(){
+  const kw=document.getElementById('kw').value.trim();
+  const box=document.getElementById('tableBox');
+  box.innerHTML='<div class="empty">加载中…</div>';
+  let j;
+  try{
+    j=await api('/api/admin_token/?page='+page+'&page_size='+pageSize+(kw?('&keyword='+encodeURIComponent(kw)):''));
+  }catch(e){box.innerHTML='<div class="empty">加载失败</div>';return;}
+  const d=j.data||{};
+  items=d.items||[];total=d.total||0;
+  document.getElementById('stat').textContent='共 '+total+' 个令牌';
+  render();
+}
+function render(){
+  const box=document.getElementById('tableBox');
+  if(!items.length){box.innerHTML='<div class="empty">无匹配令牌</div>';updatePager();return;}
+  let rows='';
+  items.forEach(t=>{
+    const st=STATUS[t.status]||['状态'+t.status,'badge-mute'];
+    const conflict=(t.group!==''&&t.group!=null&&t.group!==t.user_group);
+    rows+='<tr class="'+(conflict?'conflict':'')+'" data-id="'+t.id+'">'
+      +'<td class="mono">'+t.id+'</td>'
+      +'<td>'+esc(t.name)+(conflict?' <span class="badge badge-err">覆盖</span>':'')+'</td>'
+      +'<td>'+esc(t.username||('用户'+t.user_id))+'<div class="sub mono">#'+t.user_id+'</div></td>'
+      +'<td><span class="badge badge-mute">'+esc(t.user_group||'default')+'</span></td>'
+      +'<td><select id="g_'+t.id+'" style="min-width:150px">'+groupOptions(t)+'</select></td>'
+      +'<td style="text-align:center"><input type="checkbox" id="c_'+t.id+'" '+(t.cross_group_retry?'checked':'')+'></td>'
+      +'<td><span class="badge '+st[1]+'">'+st[0]+'</span></td>'
+      +'<td><button class="btn-save" onclick="save('+t.id+')">保存</button></td>'
+      +'</tr>';
+  });
+  box.innerHTML='<table><thead><tr>'
+    +'<th>令牌ID</th><th>名称</th><th>用户</th><th>用户组</th><th>令牌组</th><th>跨组重试</th><th>状态</th><th>操作</th>'
+    +'</tr></thead><tbody>'+rows+'</tbody></table>';
+  updatePager();
+}
+function updatePager(){
+  const pages=Math.max(1,Math.ceil(total/pageSize));
+  if(page>pages)page=pages;
+  document.getElementById('pageInfo').textContent='第 '+page+' / '+pages+' 页';
+  document.getElementById('prevBtn').disabled=(page<=1);
+  document.getElementById('nextBtn').disabled=(page>=pages);
+}
+function prev(){if(page>1){page--;load();}}
+function next(){if(page<Math.ceil(total/pageSize)){page++;load();}}
+async function save(id){
+  const g=document.getElementById('g_'+id).value;
+  const c=document.getElementById('c_'+id).checked;
+  try{
+    await api('/api/admin_token/group',{method:'PUT',body:JSON.stringify({id:id,group:g,cross_group_retry:c})});
+    toast('已保存（令牌 '+id+'）');
+    await load();
+  }catch(e){}
+}
+(async function init(){await loadGroups();await load();})();
+</script>
+</body>
+</html>

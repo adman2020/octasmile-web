@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>" />
+    
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      lang="zh"
+      content="统一的 AI 模型聚合与分发网关，支持将各类大语言模型跨格式转换为 OpenAI、Claude、Gemini 兼容接口，为个人与企业提供集中式模型管理与网关服务。"
+    />
+    <meta
+      name="description"
+      lang="en"
+      content="A unified AI model hub for aggregation & distribution. It supports cross-converting various LLMs into OpenAI-compatible, Claude-compatible, or Gemini-compatible formats. A centralized gateway for personal and enterprise model management."
+    />
+    <meta name="generator" content="OctaSmile" />
+    <title>OctaSmile</title>
+    <!--umami-->
+    <!--Google Analytics-->
+    <style>
+      /* ==================== 3D 立体按钮效果 ==================== */
+      .semi-button {
+        position: relative !important;
+        transform-style: preserve-3d !important;
+        transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        border: none !important;
+      }
+      .semi-button-primary {
+        background: linear-gradient(180deg, var(--semi-color-primary) 0%, var(--semi-color-primary-hover) 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(0,0,0,0.2), 0 6px 20px 0 rgba(93, 92, 255, 0.3), inset 0 1px 0 0 rgba(255,255,255,0.2) !important;
+      }
+      .semi-button-primary:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(0,0,0,0.2), 0 8px 25px 0 rgba(93, 92, 255, 0.4), inset 0 1px 0 0 rgba(255,255,255,0.2) !important;
+      }
+      .semi-button-primary:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(0,0,0,0.2), 0 3px 10px 0 rgba(93, 92, 255, 0.2), inset 0 1px 0 0 rgba(255,255,255,0.2) !important;
+      }
+      .semi-button-secondary {
+        background: linear-gradient(180deg, var(--semi-color-fill-0) 0%, var(--semi-color-fill-1) 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(0,0,0,0.1), 0 6px 15px 0 rgba(0,0,0,0.1), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-secondary:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(0,0,0,0.1), 0 8px 20px 0 rgba(0,0,0,0.15), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-secondary:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(0,0,0,0.1), 0 3px 8px 0 rgba(0,0,0,0.1), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-warning {
+        background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(180, 83, 9, 0.5), 0 6px 20px 0 rgba(245, 158, 11, 0.3), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-warning:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(180, 83, 9, 0.5), 0 8px 25px 0 rgba(245, 158, 11, 0.4), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-warning:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(180, 83, 9, 0.5), 0 3px 10px 0 rgba(245, 158, 11, 0.2), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-danger {
+        background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(153, 27, 27, 0.5), 0 6px 20px 0 rgba(239, 68, 68, 0.3), inset 0 1px 0 0 rgba(255,255,255,0.25) !important;
+      }
+      .semi-button-danger:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(153, 27, 27, 0.5), 0 8px 25px 0 rgba(239, 68, 68, 0.4), inset 0 1px 0 0 rgba(255,255,255,0.25) !important;
+      }
+      .semi-button-danger:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(153, 27, 27, 0.5), 0 3px 10px 0 rgba(239, 68, 68, 0.2), inset 0 1px 0 0 rgba(255,255,255,0.25) !important;
+      }
+      .semi-button-success {
+        background: linear-gradient(180deg, #10b981 0%, #059669 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(6, 78, 59, 0.5), 0 6px 20px 0 rgba(16, 185, 129, 0.3), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-success:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(6, 78, 59, 0.5), 0 8px 25px 0 rgba(16, 185, 129, 0.4), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-success:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(6, 78, 59, 0.5), 0 3px 10px 0 rgba(16, 185, 129, 0.2), inset 0 1px 0 0 rgba(255,255,255,0.3) !important;
+      }
+      .semi-button-tertiary {
+        background: linear-gradient(180deg, var(--semi-color-bg-2) 0%, var(--semi-color-bg-3) 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(0,0,0,0.08), 0 6px 12px 0 rgba(0,0,0,0.08), inset 0 1px 0 0 rgba(255,255,255,0.4) !important;
+      }
+      .semi-button-tertiary:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(0,0,0,0.08), 0 8px 15px 0 rgba(0,0,0,0.12), inset 0 1px 0 0 rgba(255,255,255,0.4) !important;
+      }
+      .semi-button-tertiary:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(0,0,0,0.08), 0 3px 8px 0 rgba(0,0,0,0.08), inset 0 1px 0 0 rgba(255,255,255,0.4) !important;
+      }
+      .semi-button-light {
+        background: linear-gradient(180deg, var(--semi-color-primary-light-default) 0%, var(--semi-color-primary-light-hover) 100%) !important;
+        box-shadow: 0 4px 0 0 rgba(93, 92, 255, 0.3), 0 6px 15px 0 rgba(93, 92, 255, 0.2), inset 0 1px 0 0 rgba(255,255,255,0.5) !important;
+      }
+      .semi-button-light:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 0 0 rgba(93, 92, 255, 0.3), 0 8px 20px 0 rgba(93, 92, 255, 0.3), inset 0 1px 0 0 rgba(255,255,255,0.5) !important;
+      }
+      .semi-button-light:active {
+        transform: translateY(2px) !important;
+        box-shadow: 0 2px 0 0 rgba(93, 92, 255, 0.3), 0 3px 10px 0 rgba(93, 92, 255, 0.15), inset 0 1px 0 0 rgba(255,255,255,0.5) !important;
+      }
+      .semi-button-small {
+        box-shadow: 0 3px 0 0 rgba(0,0,0,0.15), 0 4px 12px 0 rgba(0,0,0,0.1) !important;
+      }
+      .semi-button-small:hover {
+        transform: translateY(-1px) !important;
+        box-shadow: 0 4px 0 0 rgba(0,0,0,0.15), 0 5px 15px 0 rgba(0,0,0,0.15) !important;
+      }
+      .semi-button-small:active {
+        transform: translateY(1px) !important;
+        box-shadow: 0 2px 0 0 rgba(0,0,0,0.15), 0 2px 8px 0 rgba(0,0,0,0.1) !important;
+      }
+      .semi-button-large {
+        box-shadow: 0 5px 0 0 rgba(0,0,0,0.2), 0 7px 25px 0 rgba(0,0,0,0.15) !important;
+      }
+      .semi-button-large:hover {
+        transform: translateY(-3px) !important;
+        box-shadow: 0 8px 0 0 rgba(0,0,0,0.2), 0 10px 30px 0 rgba(0,0,0,0.2) !important;
+      }
+      .semi-button-large:active {
+        transform: translateY(3px) !important;
+        box-shadow: 0 2px 0 0 rgba(0,0,0,0.2), 0 4px 15px 0 rgba(0,0,0,0.15) !important;
+      }
+      .semi-button-disabled, .semi-button[disabled] {
+        transform: none !important;
+        box-shadow: none !important;
+        background: var(--semi-color-fill-0) !important;
+      }
+      html.dark .semi-button-primary {
+        box-shadow: 0 4px 0 0 rgba(0,0,0,0.4), 0 6px 20px 0 rgba(93, 92, 255, 0.25), inset 0 1px 0 0 rgba(255,255,255,0.1) !important;
+      }
+      html.dark .semi-button-secondary {
+        box-shadow: 0 4px 0 0 rgba(0,0,0,0.3), 0 6px 15px 0 rgba(0,0,0,0.15), inset 0 1px 0 0 rgba(255,255,255,0.1) !important;
+      }
+    </style>
+    <style id="octasmile-base-style">
+      html, body, #root { min-height: 100%; }
+    </style>
+  <link rel="stylesheet" href="/theme-blue2026.css?v=1" />
+  <!--CHUNK_RECOVER-->
+    <script>
+      // 构建更新后，老入口缓存的 index.html 会引用已被替换的 chunk，
+      // 导致模块加载失败（白屏 / 页面渲染出错）。这里做一次自动整页恢复。
+      (function () {
+        var KEY = '__octasmile_chunk_reload__';
+        function bust() {
+          try {
+            var last = sessionStorage.getItem(KEY);
+            var now = Date.now();
+            if (last && now - Number(last) < 30000) return; // 30s 内只恢复一次，防死循环
+            sessionStorage.setItem(KEY, String(now));
+          } catch (e) {}
+          var u = new URL(window.location.href);
+          u.searchParams.set('_r', String(Date.now()));
+          window.location.replace(u.toString());
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (!t) return;
+          if (t.tagName === 'SCRIPT' && t.src && t.src.indexOf('/assets/') !== -1) bust();
+          if (t.tagName === 'LINK' && t.rel === 'modulepreload') bust();
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          var m = String((e.reason && e.reason.message) || e.reason || '');
+          if (/dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(m)) bust();
+        });
+        window.addEventListener('vite:preloadError', function () { bust(); });
+      })();
+    </script>
+    <!--/CHUNK_RECOVER-->
+</head>
+
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <!-- Splash Loading Screen - D item -->
+    <style>
+      #splash {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #F8FBFF;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 99999;
+        transition: opacity 0.5s ease-out, visibility 0.5s ease-out;
+      }
+      #splash.hidden {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .splash-logo {
+        font-size: 28px;
+        font-weight: 800;
+        background: linear-gradient(135deg, #0d9488, #0284c7);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 20px;
+        letter-spacing: 0.05em;
+      }
+      .splash-logo-img {
+        width: 96px;
+        height: 96px;
+        margin-bottom: 24px;
+        border-radius: 18px;
+        box-shadow: 0 12px 32px -8px rgba(14, 165, 233, 0.5),
+                    0 4px 16px -4px rgba(0, 0, 0, 0.2);
+        animation: logoBreath 2.2s ease-in-out infinite;
+      }
+      @keyframes logoBreath {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.04); }
+      }
+      .splash-spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(59, 130, 246, 0.2);
+        border-top-color: #0284c7;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+      .splash-content {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+    </style>
+    <div id="splash">
+      <div class="splash-content">
+        <div class="splash-logo">OctaSmile</div>
+        <div class="splash-spinner"></div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script>
+      // Hide splash when React app actually mounts (#root has content)
+      (function() {
+        var maxWait = 10000; // hard cap 10s
+        var start = Date.now();
+        function check() {
+          var root = document.getElementById('root');
+          if (root && root.children.length > 0) {
+            var splash = document.getElementById('splash');
+            if (splash) splash.classList.add('hidden');
+            setTimeout(function() { if (splash && splash.parentNode) splash.parentNode.removeChild(splash); }, 600);
+            return;
+          }
+          if (Date.now() - start > maxWait) {
+            var s = document.getElementById('splash');
+            if (s) s.classList.add('hidden');
+            return;
+          }
+          requestAnimationFrame(check);
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', check);
+        } else {
+          check();
+        }
+      })();
+    </script>
+    <script type="module" src="/src/index.jsx"></script>
+  </body>
+</html>
